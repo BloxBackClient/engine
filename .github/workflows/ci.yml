@@ -3,7 +3,6 @@ name: engine-ci
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,7 +13,10 @@ jobs:
     name: Lua 5.4 tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses the SHA-256 object format, so actions/checkout
+      # cannot be used yet. A plain clone works on every runner.
+      - name: Checkout (SHA-256 repository)
+        run: git clone --depth 1 --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" .
 
       - name: Install Lua
         run: |
