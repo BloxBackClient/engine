@@ -300,17 +300,41 @@ function World:remoteDied(id, killer)
     self:log(remote.name .. " убит: " .. tostring(killer or "PROP"), "action")
 end
 
+function World:spawnPointFor(id)
+    local spawn = self.place.spawn or { x = 0, y = 0, z = 0 }
+    if id and id > 0 then
+        local angle = (id % 8) * (math.pi / 4)
+        return spawn.x + math.cos(angle) * 9, spawn.y, spawn.z + math.sin(angle) * 9
+    end
+    return spawn.x, spawn.y, spawn.z
+end
+
+function World:placeLocal(id)
+    local x, y, z = self:spawnPointFor(id)
+    self.player.x, self.player.y, self.player.z = x, y, z
+    self.player.vy = 0
+end
+
+function World:playerNames()
+    local names = { self.username }
+    for _, remote in pairs(self.remotes) do
+        names[#names + 1] = remote.name
+    end
+    table.sort(names)
+    return names
+end
+
 function World:addRemote(id, name)
     if self.remotes[id] then
         self.remotes[id].name = name
         return
     end
-    local spawn = self.place.spawn or { x = 0, y = 0, z = 0 }
+    local spawnX, spawnY, spawnZ = self:spawnPointFor(id)
     self.remotes[id] = {
         id = id,
         name = name,
-        x = spawn.x, y = spawn.y, z = spawn.z,
-        tx = spawn.x, ty = spawn.y, tz = spawn.z,
+        x = spawnX, y = spawnY, z = spawnZ,
+        tx = spawnX, ty = spawnY, tz = spawnZ,
         yaw = 0, tyaw = 0,
         hp = Config.PLAYER_HP,
         dead = false,

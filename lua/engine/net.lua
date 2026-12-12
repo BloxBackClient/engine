@@ -165,6 +165,7 @@ function Net:clientMessage(line)
 
     if kind == "welcome" then
         self.myId = tonumber(fields[2]) or 1
+        world:placeLocal(self.myId)
         self.engine:consoleLog("Подключено к серверу (id " .. self.myId .. ")", "action")
     elseif kind == "join" then
         local id = tonumber(fields[2]) or -1

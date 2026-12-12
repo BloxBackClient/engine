@@ -206,16 +206,23 @@ local function drawPlayers(host, engine)
     if not ui.showPlayers or not engine.world then
         return
     end
+    local names = engine.world:playerNames()
     local width = 172
     local x = engine.w - width - PAD
     local y = PAD
-    local height = 66
+    local height = 30 + #names * 18 + 6
     panel(host, x, y, width, height, 185, 4)
-    Util.shadowText(host, x + 10, y + 7, "Players (1)", 12, "#C8D3DE", true, 235)
-    host.rect(x + 8, y + 27, width - 16, 1, 255, 255, 255, 30, 0)
-
-    host.circle(x + 19, y + 45, 5, 15, 98, 166, 255)
-    Util.shadowText(host, x + 30, y + 37, engine.world.username, 12, "#FFFFFF", false, 240)
+    Util.shadowText(host, x + 10, y + 7, "Players (" .. #names .. ")", 12, "#C8D3DE", true, 235)
+    host.rect(x + 8, y + 25, width - 16, 1, 255, 255, 255, 30, 0)
+    for index, name in ipairs(names) do
+        local rowY = y + 32 + (index - 1) * 18
+        host.circle(x + 19, rowY + 8, 5, 15, 98, 166, 255)
+        local label = name
+        if #label > 20 then
+            label = label:sub(1, 19) .. "..."
+        end
+        Util.shadowText(host, x + 30, rowY, label, 12, "#FFFFFF", false, 240)
+    end
 end
 
 local function drawTitle(host, engine)
