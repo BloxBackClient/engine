@@ -258,13 +258,61 @@ local function toggleRow(host, engine, x, y, width, id, label, value)
     hit(x, y - 3, width, 28, id)
 end
 
+local function drawCombat(host, engine)
+    local world = engine.world
+    if not world then
+        return
+    end
+
+    -- Crosshair.
+    if not world.player.dead and not engine.ui.settingsOpen and not engine.ui.emotionsOpen
+        and not (engine.console and engine.console:active()) then
+        local cx, cy = engine.w * 0.5, engine.h * 0.5
+        local gap, length = 5, 9
+        host.line(cx - gap - length, cy, cx - gap, cy, 1.5, 255, 255, 255, 190)
+        host.line(cx + gap, cy, cx + gap + length, cy, 1.5, 255, 255, 255, 190)
+        host.line(cx, cy - gap - length, cx, cy - gap, 1.5, 255, 255, 255, 190)
+        host.line(cx, cy + gap, cx, cy + gap + length, 1.5, 255, 255, 255, 190)
+    end
+
+    -- Health and the single pistol slot.
+    local x = PAD
+    local y = engine.h - 66
+    host.rect(x, y, 236, 50, 10, 18, 25, 195, 5)
+    Util.shadowText(host, x + 12, y + 6, "HP " .. math.max(0, math.floor(world.player.hp)),
+        13, "#FFFFFF", true, 240)
+    local barX, barY, barW, barH = x + 62, y + 8, 158, 12
+    host.rect(barX, barY, barW, barH, 0, 0, 0, 140, 3)
+    local health = Util.clamp(world.player.hp / Config.PLAYER_HP, 0, 1)
+    local r, g, b = 0, 190, 85
+    if health < 0.35 then
+        r, g, b = 220, 60, 50
+    elseif health < 0.7 then
+        r, g, b = 240, 195, 60
+    end
+    host.rect(barX, barY, barW * health, barH, r, g, b, 245, 3)
+
+    local slotX, slotY = x + 12, y + 26
+    host.rect(slotX, slotY, 30, 16, 40, 46, 52, 220, 2)
+    host.rect(slotX + 6, slotY + 4, 18, 6, 20, 22, 25, 255, 1)
+    host.rect(slotX + 22, slotY + 2, 6, 10, 20, 22, 25, 255, 1)
+    Util.shadowText(host, slotX + 40, slotY - 1, "Pistol", 12, "#C8D3DE", false, 225)
+    Util.shadowText(host, slotX + 40, slotY + 13, "1 in inventory", 10, "#7F93A6", false, 200)
+
+    local kills = world.score or 0
+    local deaths = world.deaths or 0
+    local scoreText = string.format("K %d / D %d", kills, deaths)
+    local scoreWidth = Util.textWidth(host, scoreText, 11, false)
+    Util.shadowText(host, x + 236 - scoreWidth - 12, y + 30, scoreText, 11, "#9FB0C0", false, 210)
+end
+
 local function drawSettings(host, engine)
     local ui = engine.ui
     if not ui.settingsOpen then
         return
     end
     local width = math.min(470, engine.w - 60)
-    local height = 336
+    local height = 438
     local x = (engine.w - width) * 0.5
     local y = (engine.h - height) * 0.5
 
@@ -285,12 +333,12 @@ local function drawSettings(host, engine)
 
     local rowX = x + 16
     local rowWidth = width - 32
-    local rowY = y + 58
+    local rowY = y + 56
     toggleRow(host, engine, rowX, rowY, rowWidth, "settings.chat", "Show chat", ui.showChat)
-    rowY = rowY + 34
+    rowY = rowY + 32
     toggleRow(host, engine, rowX, rowY, rowWidth, "settings.players", "Show player list", ui.showPlayers)
 
-    rowY = rowY + 40
+    rowY = rowY + 38
     Util.shadowText(host, rowX + 4, rowY + 4, "Camera sensitivity", 13, "#E8F2FB", false, 240)
     local minusX = rowX + rowWidth - 96
     local plusX = rowX + rowWidth - 40
@@ -308,19 +356,26 @@ local function drawSettings(host, engine)
     local valueWidth = Util.textWidth(host, valueText, 13, false)
     Util.shadowText(host, minusX - valueWidth - 12, rowY + 4, valueText, 13, "#C8D3DE", false, 240)
 
-    rowY = rowY + 46
+    rowY = rowY + 44
     host.rect(rowX, rowY, rowWidth, 1, 255, 255, 255, 28, 0)
-    rowY = rowY + 14
-    Util.shadowText(host, rowX + 4, rowY, "BloxBack Engine", 12, "#C8D3DE", false, 230)
-    Util.shadowText(host, rowX + 4, rowY + 17, Config.VERSION .. "  ·  client " ..
-        (engine.clientVersion or "1.0.2"), 11, "#8FA2B4", false, 220)
+    Util.shadowText(host, rowX + 4, rowY + 8, "Other", 12, "#7FD3FF", true, 235)
+    rowY = rowY + 28
+    toggleRow(host, engine, rowX, rowY, rowWidth, "settings.console",
+        "Developer console (~)", engine.console and engine.console.enabled)
 
-    local leaveWidth = 118
+    rowY = rowY + 40
+    host.rect(rowX, rowY, rowWidth, 1, 255, 255, 255, 28, 0)
+    rowY = rowY + 10
+    Util.shadowText(host, rowX + 4, rowY, "BloxBack Engine", 12, "#C8D3DE", false, 230)
+    Util.shadowText(host, rowX + 4, rowY + 16, Config.VERSION .. "  ·  client " ..
+        (engine.clientVersion or "1.0.3"), 11, "#8FA2B4", false, 220)
+
+    local leaveWidth = 128
     local leaveX = x + width - leaveWidth - 16
     local leaveY = y + height - 46
     local hovered = ui.hover == "settings.leave"
     host.rect(leaveX, leaveY, leaveWidth, 30, hovered and 214 or 172, 41, 28, 255, 3)
-    local leaveText = "Leave place"
+    local leaveText = "Закрыть плейс"
     local leaveTextWidth = Util.textWidth(host, leaveText, 13, true)
     Util.shadowText(host, leaveX + (leaveWidth - leaveTextWidth) * 0.5, leaveY + 8, leaveText, 13,
         "#FFFFFF", true, 245)
@@ -355,6 +410,7 @@ function HUD.draw(host, engine)
     drawTitle(host, engine)
     drawEmotes(host, engine)
     drawSettings(host, engine)
+    drawCombat(host, engine)
     drawToast(host, engine)
 
     local watermark = "BloxBack " .. (engine.clientVersion or "1.0.2") .. "  ·  Engine " .. Config.VERSION

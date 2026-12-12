@@ -26,6 +26,34 @@
 
 `Engine.VERSION` — `"1.0.0"`, `Engine.API` — `1`.
 
+## Сеть
+
+Клиент вызывает у движка:
+
+| Метод | Описание |
+|---|---|
+| `engine:netPeer(id, line)` | строка от пира (режим host) |
+| `engine:netServerLine(line)` | строка от сервера (режим client) |
+| `engine:netSystem(kind, a, b)` | `peer_joined` / `peer_left` |
+| `engine:netClosed(code, reason)` | обрыв или отказ транспорта |
+
+Движок вызывает у host:
+
+```
+host.net_broadcast(line)
+host.net_broadcast_except(peerId, line)
+host.net_send_to(peerId, line)
+host.net_send(line)
+host.net_kick(peerId, code, reason)
+host.net_ban(peerId, code, reason, minutes)
+host.net_shutdown()
+host.net_peers() -> number
+```
+
+Протокол — строки UTF-8, поля через `|`, текст percent-encoded:
+`p` состояние, `c` чат, `e` эмоция, `shot` выстрел, `hit` попадание,
+`hp` здоровье, `d` смерть, `join`/`left` игроки, `kicked` выгон.
+
 ## Host, который обязан предоставить клиент
 
 ```

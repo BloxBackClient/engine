@@ -129,6 +129,17 @@ if state == "emotions" then
 elseif state == "settings" then
     engine:draw()
     engine:mouseDown(81, 34, 1)
+elseif state == "console" then
+    engine.console:setEnabled(true)
+    engine:keyDown("`")
+    engine:sendChat("gg")
+    engine.console.input = "fpsshow 1"
+    engine.console:run()
+    engine.console:log("action", "Игрок Host убит: Bot")
+    engine.console:log("error", "Пример ошибки")
+    engine.console:log("warn", "fpsshow = 1")
+elseif state == "error" then
+    engine:showError("ban")
 end
 
 engine:draw()

@@ -5,12 +5,18 @@ local Config = {}
 
 Config.VERSION = "1.0.0"
 Config.API = 1
-Config.DEFAULT_PLACE = "baseplate"
+Config.DEFAULT_PLACE = "arena"
 Config.CHAT_LIMIT = 80
 Config.CHAT_MAX_INPUT = 120
+Config.CONSOLE_LIMIT = 200
 Config.NEAR = 0.4
 Config.TITLE_SECONDS = 6
 Config.EMOTE_SECONDS = 4
+Config.RESPAWN_SECONDS = 3
+Config.SHOT_TTL = 0.09
+Config.PISTOL_DAMAGE = 34
+Config.PISTOL_RANGE = 220
+Config.PLAYER_HP = 100
 
 Config.COLORS = {
     text = "#FFFFFF",
@@ -56,6 +62,41 @@ Config.TIPS = {
     "Press Esc to close menus or leave the place.",
     "The gear button in the top-left corner opens settings.",
     "Try /e wave? Only six emotions are in this build.",
+}
+
+Config.ERRORS = {
+    kick = {
+        code = "KICK", kind = "ConnectError", title = "You were kicked",
+        text = "Владелец плейса выгнал игрока",
+    },
+    ban = {
+        code = "BAN", kind = "ConnectError", title = "You were banned",
+        text = "Владелец плейса забанил игрока",
+    },
+    notfound = {
+        code = "404", kind = "ServerConnect", title = "Server not found",
+        text = "Данный плейс удалён / скрыт / или является приватным / или вы не в белом списке игроков плейса",
+    },
+    internet = {
+        code = "502", kind = "CheckInternet", title = "Connection failed",
+        text = "Не удалось подключиться (проверить интернет соединение)",
+    },
+    died = {
+        code = "DIED", kind = "ServerKill", title = "Server rejected the player",
+        text = "Сервер не пустил на плейс из-за запрещённых символов в нике",
+    },
+    prop = {
+        code = "WLERROR", kind = "PropError", title = "Place failed to load",
+        text = "Ошибка получения пропов плейса или ошибка прогрузки плейса (не удалось получить объект или его положение на плейсе)",
+    },
+}
+
+Config.CONSOLE_COLORS = {
+    info = "#C8D3DE",
+    action = "#7EDB8B",
+    warn = "#F5C542",
+    error = "#FF6B5E",
+    chat = "#7FD3FF",
 }
 
 Config.LOAD_PHASES = {

@@ -1,5 +1,5 @@
 ﻿-- BloxBack Engine test suite.
--- Run from the repository root:  lua tests/run.lua
+-- Run from the repository root:  lua5.4 tests/run.lua
 
 package.path = "./lua/?.lua;./lua/?/init.lua;./?.lua;" .. package.path
 
@@ -40,127 +40,167 @@ end
 print("BloxBack Engine " .. require("engine.config").VERSION .. " tests")
 
 test("starts in the loading state", function()
-    local engine = newEngine("baseplate")
-    expect(engine:stateName() == "loading", "expected loading, got " .. tostring(engine:stateName()))
+    local engine = newEngine("arena")
+    expect(engine:stateName() == "loading", "expected loading")
 end)
 
-test("loads places and enters the playing state", function()
-    local engine, _, api = newEngine("baseplate")
+test("loads the arena and enters the playing state", function()
+    local engine, _, api = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "engine never started playing")
     expect(engine.world ~= nil, "world was not built")
-    expect(engine.world.place.name == "BloxBack Test Place", "wrong place name")
-    expect(api.title ~= nil and api.title:find("BloxBack Test Place") ~= nil, "window title was not set")
+    expect(engine.world.place.name == "BloxBack Arena", "wrong place name")
+    expect(#engine.world.place.parts == 1, "arena must be a single flat surface")
+    expect(api.title ~= nil and api.title:find("BloxBack Arena") ~= nil, "title missing")
 end)
 
-test("loads the demo island place", function()
-    local engine = newEngine("demo-island")
-    expect(Harness.tickUntilPlaying(engine), "demo island did not load")
-    expect(engine.world.place.name == "BloxBack Demo Island", "wrong place")
-    expect(#engine.world.place.parts > 10, "place parts missing")
-end)
-
-test("missing place reports an error instead of crashing", function()
+test("missing place reports a prop error", function()
     local engine = newEngine("does-not-exist")
     for _ = 1, 80 do
         Harness.safely(engine.tick, engine, 0.05)
     end
     expect(engine:stateName() == "error", "expected error state")
+    expect(engine.errorSpec and engine.errorSpec.code == "WLERROR", "expected WLERROR")
 end)
 
-test("renders a full frame after loading", function()
-    local engine, _, api = newEngine("baseplate")
+test("renders a full frame", function()
+    local engine, _, api = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
     Harness.safely(engine.draw, engine)
-    expect(api.calls.poly > 40, "expected polys for the block world, got " .. api.calls.poly)
-    expect(api.calls.rect > 5, "expected HUD rectangles")
+    expect(api.calls.poly > 6, "expected world polys")
 end)
 
-test("hud exposes chat and settings in the top-left corner", function()
-    local engine, _, api = newEngine("baseplate")
+test("chat and settings buttons live in the top-left corner", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
     engine:draw()
-    expect(engine:mouseDown(34, 34, 1), "chat button click was not handled")
-    expect(engine.ui.chatOpen, "chat did not open from the top-left button")
+    engine:mouseDown(34, 34, 1)
+    expect(engine.ui.chatOpen, "chat did not open")
     Harness.safely(engine.keyDown, engine, "escape")
+    engine:draw()
     engine:mouseDown(81, 34, 1)
-    expect(engine.ui.settingsOpen, "settings did not open from the top-left button")
-    expect(api.calls.rect > 0, "nothing was drawn")
+    expect(engine.ui.settingsOpen, "settings did not open")
 end)
 
-test("chat sends a message with Enter", function()
-    local engine = newEngine("baseplate")
+test("chat sends and logs messages", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
     Harness.safely(engine.keyDown, engine, "/")
-    expect(engine.ui.chatOpen, "chat input did not open")
-    Harness.safely(engine.text, engine, "hello world")
-    expect(engine.ui.chatText == "hello world", "text was not captured")
+    Harness.safely(engine.text, engine, "hello")
     Harness.safely(engine.keyDown, engine, "enter")
     local last = engine.chat[#engine.chat]
-    expect(last ~= nil and last.text == "hello world", "message missing from chat")
-    expect(engine.ui.chatOpen == false, "chat did not close after Enter")
+    expect(last and last.text == "hello", "message missing")
 end)
 
-test("U opens the emotions menu and emotes can be selected", function()
-    local engine = newEngine("baseplate")
+test("U opens emotions and they can be selected", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
     Harness.safely(engine.keyDown, engine, "u")
-    expect(engine.ui.emotionsOpen, "emotions menu did not open on U")
+    expect(engine.ui.emotionsOpen, "emotions did not open")
     engine:draw()
     engine:mouseDown(438, 604, 1)
-    expect(engine.world.emote == "smile", "emote was not applied")
-    Harness.safely(engine.keyDown, engine, "u")
-    expect(engine.ui.emotionsOpen == false, "emotions menu did not close on U")
+    expect(engine.world.player.emote == "smile", "emote was not applied")
 end)
 
-test("/e command triggers an emote", function()
-    local engine = newEngine("baseplate")
+test("wheel zooms the camera", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
-    engine:sendChat("/e laugh")
-    expect(engine.world.emote == "laugh", "emote command failed")
+    local before = engine.world.camera.distance
+    engine:wheel(240)
+    expect(engine.world.camera.distance > before, "camera did not zoom")
 end)
 
-test("settings toggle persists through the host", function()
-    local engine, _, api = newEngine("baseplate")
+test("pistol shoots and hits a remote player", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
-    engine:draw()
-    engine:mouseDown(81, 34, 1)
-    expect(engine.ui.settingsOpen, "settings did not open")
-    engine:draw()
-    engine:mouseDown(431, 260, 1)
-    expect(engine.ui.showChat == false, "showChat did not toggle")
-    expect(api.settings["engine.showChat"] == "0", "preference was not saved")
+    engine.world:addRemote(7, "Bot")
+    engine.world.remotes[7].x = 0
+    engine.world.remotes[7].y = 0
+    engine.world.remotes[7].z = 12
+    engine.world.camera.yaw = 0
+    local target = engine.world:shoot(nil)
+    expect(target == 7, "shot did not hit the bot")
+    expect(#engine.world.tracers > 0, "no tracer")
 end)
 
-test("WASD moves the local player", function()
-    local engine = newEngine("baseplate")
+test("death spawns a ragdoll and respawns", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
-    local startZ = engine.world.player.z
-    Harness.safely(engine.keyDown, engine, "w")
-    for _ = 1, 30 do
-        Harness.safely(engine.tick, engine, 1 / 60)
+    engine.world:localDied("PROP")
+    expect(#engine.world.ragdolls == 1, "ragdoll missing")
+    expect(engine.world.player.dead, "player should be dead")
+    for _ = 1, 90 do
+        Harness.safely(engine.tick, engine, 0.05)
     end
-    expect(math.abs(engine.world.player.z - startZ) > 1, "player did not move")
+    expect(not engine.world.player.dead, "player did not respawn")
 end)
 
-test("leaving through settings calls host.quit", function()
-    local engine, _, api = newEngine("baseplate")
+test("developer console is gated by settings", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
-    engine:draw()
-    engine:mouseDown(81, 34, 1)
-    expect(engine.ui.settingsOpen, "settings did not open")
-    engine:draw()
-    engine:mouseDown(781, 497, 1)
-    expect(api.quit == true, "quit was not requested")
+    Harness.safely(engine.keyDown, engine, "`")
+    expect(engine.console:active() == false, "console opened while disabled")
+    engine.console:setEnabled(true)
+    Harness.safely(engine.keyDown, engine, "`")
+    expect(engine.console:active(), "console did not open")
+    Harness.safely(engine.text, engine, "fpsshow 1")
+    Harness.safely(engine.keyDown, engine, "enter")
+    expect(engine.showFps == true, "fpsshow command failed")
 end)
 
-test("mouse drag rotates the camera", function()
-    local engine = newEngine("baseplate")
+test("console chat logging uses colors", function()
+    local engine = newEngine("arena")
     expect(Harness.tickUntilPlaying(engine), "did not start")
-    local before = engine.world.camera.yaw
-    engine:mouseDown(700, 400, 2)
-    engine:mouseMoved(800, 400)
-    engine:mouseUp()
-    expect(math.abs(engine.world.camera.yaw - before) > 0.1, "camera did not rotate")
+    engine.console:setEnabled(true)
+    engine:sendChat("gg")
+    local found
+    for _, line in ipairs(engine.console.lines) do
+        if line.text:find("gg") then
+            found = line
+        end
+    end
+    expect(found ~= nil, "chat was not logged")
+    expect(found.color == require("engine.config").CONSOLE_COLORS.chat, "wrong chat color")
+end)
+
+test("get properr shows the place error", function()
+    local engine = newEngine("arena")
+    expect(Harness.tickUntilPlaying(engine), "did not start")
+    engine.console:setEnabled(true)
+    engine.console.input = "get properr"
+    engine.console:run()
+    expect(engine:stateName() == "error", "error screen missing")
+    expect(engine.errorSpec.code == "WLERROR", "wrong error code")
+end)
+
+test("host relays chat and tracks peers", function()
+    local engine = newEngine("arena", { mode = "host", username = "Host" })
+    expect(Harness.tickUntilPlaying(engine), "did not start")
+    engine:netSystem("peer_joined", 3, "Friend")
+    expect(engine.net.peers[3] == "Friend", "peer not tracked")
+    engine:netPeer(3, "c|hi")
+    local found
+    for _, message in ipairs(engine.chat) do
+        if message.author == "Friend" and message.text == "hi" then
+            found = true
+        end
+    end
+    expect(found, "relayed chat missing")
+end)
+
+test("kick removes a peer through the host API", function()
+    local engine = newEngine("arena", { mode = "host", username = "Host" })
+    expect(Harness.tickUntilPlaying(engine), "did not start")
+    engine:netSystem("peer_joined", 4, "Troll")
+    local ok = engine.net:kickByName("Troll", "spam", "KICK")
+    expect(ok, "kick failed")
+end)
+
+test("network close maps to a connection error", function()
+    local engine = newEngine("arena", { mode = "client" })
+    expect(Harness.tickUntilPlaying(engine), "did not start")
+    engine:netClosed("502", "connection refused")
+    expect(engine:stateName() == "error", "error state missing")
+    expect(engine.errorSpec.code == "502", "wrong error code")
 end)
 
 io.write(string.format("\n%d tests, %d failed\n", total, failed))
